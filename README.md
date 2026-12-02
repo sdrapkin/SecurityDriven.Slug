@@ -373,10 +373,11 @@ Because `Slug` is simply 16 Base57 ASCII bytes - and `Slug.Guid` uses big-endian
 import secrets
 import uuid
 
+LENGTH = 16
 ALPHABET = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz"
 ALPHABET_SET = frozenset(ALPHABET)
 RADIX = len(ALPHABET)       # 57
-LENGTH = 16
+RADIX8 = RADIX ** 8         # 57^8
 KEYSPACE = RADIX ** LENGTH  # 57^16
 
 def new_slug() -> bytes:
@@ -387,15 +388,31 @@ def new_slug() -> bytes:
         out[i] = ALPHABET[rem]
     return bytes(out)
 
+
 def is_valid_slug(data: bytes) -> bool:
     return len(data) == LENGTH and all(b in ALPHABET_SET for b in data)
+
+def from_entropy(data: bytes) -> bytes:
+    if len(data) != LENGTH:
+        raise ValueError("Expected exactly 16 bytes of entropy")
+
+    out = bytearray(LENGTH)
+    for half in (0, 8):
+        v = (int.from_bytes(data[half:half + 8], "little") * RADIX8) >> 64
+        for i in range(half, half + 8):
+            v, rem = divmod(v, RADIX)
+            out[i] = ALPHABET[rem]
+    return bytes(out)
+
+# Test vectors
+assert from_entropy(bytes(range(1, 17))) == b"SiJK8tm2xEsy6pZ4"
+assert from_entropy(bytes(16))           == b"1111111111111111"
+assert from_entropy(b"\xff" * 16)        == b"zzzzzzzzzzzzzzzz"
 
 # Generate and convert to/from a big-endian UUID (matches .NET's Slug.Guid)
 s = new_slug()
 u = uuid.UUID(bytes=s)
 assert u.bytes == s and is_valid_slug(u.bytes)
-
-print(s.decode("ascii"), u)
 
 # Cross-language test vector
 assert str(uuid.UUID(bytes=b"123456789ABCDEFG")) == "31323334-3536-3738-3941-424344454647"
