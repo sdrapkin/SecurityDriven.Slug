@@ -237,7 +237,7 @@ Uniqueness remains probabilistic rather than guaranteed; systems requiring stric
 
 Measured with BenchmarkDotNet v0.15.1 on x86-64 (.NET 11.0, RyuJIT AVX2):
 
-| Operation | `Slug` | `Guid`<br/>(or reference) | Speedup | Allocated<br/>(`Slug` vs. `Guid`) |
+| Operation | `Slug` | `Guid`<br/>(or reference) | Speedup | Allocated<br/>(`Slug` vs. `Guid` or ref) |
 |---|---:|---:|---:|---:|
 | **Generate ID** (`NewId()` vs. `Guid.NewGuid()`) | **32.85 ns** | 102.71 ns | **3.13×** | 0 B vs. 0 B |
 | **Generate + `ToString()`** (`"D"` / `"N"`) | **43.00 ns** | 124.39 ns / 124.84 ns | **2.89×** | **56 B** vs. 96 B / 88 B |
