@@ -181,9 +181,9 @@ The table below shows how many `Slug` values can be created, and how long a syst
 |---:|---:|---:|---|
 | $10^{-9}$ (1 in 1 billion) | ~4.98 billion | ~5.8 days | [WolframAlpha](https://www.wolframalpha.com/input?i=%28SQRT%282*A%5EN*ln%281%2F%281-P%29%29%29%2FR%29+seconds+where+R%3D10000%2C+A%3D57%2C+N%3D16%2C+P%3D1%2F1000000000) |
 | $10^{-6}$ (1 in 1 million) | ~158 billion | ~182 days | [WolframAlpha](https://www.wolframalpha.com/input?i=%28SQRT%282*A%5EN*ln%281%2F%281-P%29%29%29%2FR%29+seconds+where+R%3D10000%2C+A%3D57%2C+N%3D16%2C+P%3D1%2F1000000) |
-| $0.01\%$ ($10^{-4}$) | ~1.58 trillion | ~5.0 years | [WolframAlpha](https://www.wolframalpha.com/input?i=%28SQRT%282*A%5EN*ln%281%2F%281-P%29%29%29%2FR%29+seconds+where+R%3D10000%2C+A%3D57%2C+N%3D16%2C+P%3D1%2F10000) |
-| $1\%$ ($10^{-2}$) | ~15.8 trillion | ~50 years | [WolframAlpha](https://www.wolframalpha.com/input?i=%28SQRT%282*A%5EN*ln%281%2F%281-P%29%29%29%2FR%29+seconds+where+R%3D10000%2C+A%3D57%2C+N%3D16%2C+P%3D1%2F100) |
-| $50\%$ ($0.5$) | ~131 trillion | ~416 years | [WolframAlpha](https://www.wolframalpha.com/input?i=%28SQRT%282*A%5EN*ln%281%2F%281-P%29%29%29%2FR%29+seconds+where+R%3D10000%2C+A%3D57%2C+N%3D16%2C+P%3D1%2F2) |
+| 0.01\% ($10^{-4}$) | ~1.58 trillion | ~5.0 years | [WolframAlpha](https://www.wolframalpha.com/input?i=%28SQRT%282*A%5EN*ln%281%2F%281-P%29%29%29%2FR%29+seconds+where+R%3D10000%2C+A%3D57%2C+N%3D16%2C+P%3D1%2F10000) |
+| 1% ($10^{-2}$) | ~15.8 trillion | ~50 years | [WolframAlpha](https://www.wolframalpha.com/input?i=%28SQRT%282*A%5EN*ln%281%2F%281-P%29%29%29%2FR%29+seconds+where+R%3D10000%2C+A%3D57%2C+N%3D16%2C+P%3D1%2F100) |
+| 50% ($0.5$) | ~131 trillion | ~416 years | [WolframAlpha](https://www.wolframalpha.com/input?i=%28SQRT%282*A%5EN*ln%281%2F%281-P%29%29%29%2FR%29+seconds+where+R%3D10000%2C+A%3D57%2C+N%3D16%2C+P%3D1%2F2) |
 
 For smaller batches in a single namespace:
 
