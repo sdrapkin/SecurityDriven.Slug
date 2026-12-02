@@ -1,2 +1,436 @@
-# SecurityDriven.Slug
-16 characters, 16 bytes: a zero-alloc, Guid-convertible Base57 identifier for .NET whose in-memory bytes are the UTF-8 string.
+# Slug
+
+**16 characters. 16 bytes. One canonical representation.**
+
+`Slug` gives you short, human-friendly IDs like `8k3mPq9xVr2nWz7B` with the 16-byte value-type efficiency and native database `UUID`/`Guid` storage of `System.Guid`.
+
+```
+Guid.NewGuid()                        Slug.NewId()
+------------------------------------  ----------------
+f47ac10b-58cc-4372-a567-0e02b2c3d479  8k3mPq9xVr2nWz7B
+9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d  RwjJ5FaMETnVcpYc
+109156be-c4fb-41ea-b1b4-efe1671c5836  Wg8vKYFWWhuY8jcQ
+6ec0bd7f-11c0-43da-975e-2a8ad9ebae0b  Aq9wv7v9SHiAS3Aj
+c56a4180-65aa-42ec-a945-5fd21dec0538  HbrnWmcSuYGF1t9V
+```
+```
+Slug.Parse("123456789ABCDEFG").Guid   Slug.Parse("123456789ABCDEFG")
+------------------------------------  ----------------
+31323334-3536-3738-3941-424344454647  123456789ABCDEFG
+```
+
+Instead of storing 128 opaque bits and encoding/decoding them on every API, JSON, or URL boundary, `Slug` stores 16 URL-safe Base57 ASCII characters **directly as its 16-byte binary value**. The bytes in memory *are* the UTF-8 string:
+
+```text
+Slug (characters): [1 2 3 4] [5 6] [7 8] [9 A] [B C D E F G]
+Bytes (hex):       31323334  3536  3738  3941  424344454647
+Guid (hex):        31323334 -3536 -3738 -3941 -424344454647
+```
+
+- **Half the length of a `Guid` string:** 16 double-click-selectable, URL-safe characters (~93.3 bits of entropy; ~50 years at 10,000 IDs/sec before a 1% collision chance, or stronger than an unretried `Guid` with a single DB retry).
+- **Zero-allocation & radically fast:** **3× faster** generation, **11×–25× faster** parsing, **1.8× faster** hashing, and zero-copy UTF-8 serialization via `AsUtf8()`.
+- **Drop-in `UUID` / `Guid` storage:** Losslessly converts to a big-endian `System.Guid` (`id.Guid`) for native `uuid` / `uniqueidentifier` / `BINARY(16)` database columns, with zero heap string allocations in .NET.
+
+## Quick Start
+
+```csharp
+// Generate a cryptographically random 16-character Base57 slug
+Slug id = Slug.NewId(); // e.g., "8k3mPq9xVr2nWz7B"
+
+// Store natively in a Guid / PostgreSQL uuid / SQL Server uniqueidentifier column
+Guid dbId = id.Guid;
+Slug fromDb = Slug.FromGuid(dbId);
+
+// Zero-copy 16-byte UTF-8 view for JSON, HTTP, or binary protocols
+ReadOnlySpan<byte> utf8 = id.AsUtf8();
+
+// Very fast validation & parsing (UTF-16 or UTF-8, 0 B allocated)
+if (Slug.TryParse("123456789ABCDEFG", out Slug parsed))
+{
+    Console.WriteLine(parsed);
+}
+```
+
+## Design Philosophy: Representation Isomorphism
+
+Most identifier implementations follow one of two approaches:
+
+**Binary-canonical identifiers** (e.g. `System.Guid`) store an opaque binary value, typically 128 bits in 16 bytes. When a textual representation is required, the value must be encoded into hexadecimal, Base32, Base58, Base62, Base64/Url or similar textual format. Parsing text to bytes reverses that transformation.
+
+**String-canonical identifiers** (e.g. [Nanoid](https://github.com/ai/nanoid)) generate human-friendly identifiers directly as strings. They exist as strings, tend to avoid any text-to-binary conversion, but each identifier remains a separately allocated heap object in runtimes such as .NET.
+
+`Slug` takes a different approach by making the canonical binary representation *identical* to the canonical textual representation:
+
+| Property | `Slug` |
+|---|---|
+| Text length | 16 characters |
+| Binary size | 16 bytes |
+| Alphabet | Base57 |
+| Maximum entropy | ~93.33 bits |
+| In-memory representation | 16 ASCII bytes |
+| Canonical text representation | The same 16 bytes in UTF-8 |
+| Parsing | SIMD-accelerated validation |
+| UTF-8 formatting | Direct byte access / store |
+| Managed string allocation | Only when a `string` is explicitly requested<br>(and faster than `Guid.ToString()`) |
+
+With `Slug` there is no separate binary value that needs to be encoded into `Base57` every time it crosses an API or serialization boundary. The identifier is already represented by its canonical characters.
+
+### Why This Matters
+
+In a conventional binary-canonical implementation, the conceptual data flow is:
+
+```text
+128-bit binary identifier
+          |
+          v
+Hex / Base32 / Base58 / Base62 / Base64 text encoding
+          |
+          v
+Text representation
+          |
+          v
+     JSON / URL
+```
+
+Parsing performs the inverse radix conversion.
+
+With `Slug`:
+
+```text
+    Random entropy (128 bits)
+          |
+          v
+    Base57 generation of 16 ASCII bytes (drops entropy to ~93 bits)
+          |
+          |
+    +-----+------+
+    |            |
+    v            v
+16-byte        UTF-8 / JSON / URL
+value type
+```
+
+The 16 generated ASCII bytes are the identifier itself.
+
+This has several practical consequences:
+
+- **Compact value semantics:** A `Slug` occupies 16 bytes inline in arrays, structs, and collections without a separate string object or object reference.
+- **No `Base57` formatting conversion:** The canonical UTF-8 representation is already present in memory.
+- **Fast parsing:** Parsing validates the input alphabet in a single SIMD pass instead of reconstructing a 128-bit integer from `Base57` digits.
+- **Zero-copy UTF-8 serialization:** JSON writers and network pipelines can read the underlying 16 bytes directly.
+- **Consistent ordinal comparison:** Values compare in ordinal ASCII order without allocating strings.
+
+In .NET, a 16-character `string` occupies 56 bytes on a typical 64-bit CoreCLR runtime (object header, method table pointer, length field, UTF-16 characters, and alignment), not even counting the 8-byte reference held by a containing collection or field. A `Slug` occupies 16 bytes directly.
+
+`Slug` deliberately trades excess theoretical entropy for **representation isomorphism**, rather than incurring memory and transcoding overhead on every boundary to preserve bits an application may not need.
+
+## Why `Base57`?
+
+`Slug` uses the following case-sensitive, ASCII-sorted alphabet:
+
+```text
+123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz
+```
+
+It contains 57 characters, excluding 5 visually ambiguous characters:
+
+- `I` (uppercase i)
+- `l` (lowercase L)
+- `0` (zero)
+- `O` (uppercase o)
+- `o` (lowercase o)
+
+Because the alphabet contains only unreserved ASCII alphanumeric characters, identifiers are URL-, path-, and filename-safe without percent-encoding, and select cleanly on double-click.
+
+A 16-character `Base57` identifier has:
+
+$$57^{16} \approx 1.2416 \times 10^{28}$$
+
+possible values. Its Shannon capacity is:
+
+$$H = 16 \times \log_2(57) \approx 93.32624 \text{ bits}$$
+
+This retains ~73% of the theoretical capacity of a 128-bit binary value within the same 16-byte footprint, trading ~34.67 bits of capacity to eliminate binary-to-text conversion entirely.
+
+## Uniqueness and Collision Probability
+
+`Slug` generates identifiers using .NET's cryptographically secure random number generator (`RandomNumberGenerator`).
+
+`NewId()` consumes 128 bits (two 64-bit words) of CSPRNG output and extracts 8 `Base57` digits from each 64-bit word using multiply-high radix extraction (`Math.BigMul`). Rejection sampling is intentionally omitted for branchless, constant-time execution.
+
+Mapping $2^{64}$ uniformly onto $57^8 = 111,429,157,112,001$ outcomes means each 8-character half appears either $165,546$ or $165,547$ times. Across the full 16-character ID, the resulting bias is negligible:
+
+- **Max relative probability difference:** $\approx 1.21 \times 10^{-5}$ (~0.0012%)
+- **Total variation distance from uniform:** $1.40 \times 10^{-6}$ ($\approx 2^{-19.45}$)
+- **Shannon entropy loss:** $7.32 \times 10^{-12}\text{ bits}$
+- **Collision probability increase:** $+1.01 \times 10^{-11}$ (1 in 100 billion)
+
+### Birthday-Bound Estimates & WolframAlpha Calculators
+
+Assuming independent generation in a single global namespace, the probability of at least 1 collision after generating $n$ identifiers is:
+
+$$P(\text{collision}) \approx 1 - \exp\left(-\frac{n(n - 1)}{2 \times 57^{16}}\right)$$
+
+Solving for the number of identifiers $n$ - or the elapsed time $t$ at a constant `Slug` generation rate $R$ (in IDs/second) - before reaching a target collision probability $P$:
+
+$$n \approx \sqrt{2 \cdot A^N \cdot \ln\left(\frac{1}{1 - P}\right)}, \qquad t = \frac{n}{R} \text{ seconds} \quad (\text{alphabet } A = 57,\; N = 16)$$
+
+The table below shows how many `Slug` values can be created, and how long a system can generate them continuously at **10,000 IDs/second**, before reaching a given collision probability $P$ (click any WolframAlpha link to customize $R$ or $P$):
+
+| Target collision probability ($P$) | Safe `Slug` count ($n$) | Time at 10,000 IDs/sec | Interactive calculator |
+|---:|---:|---:|---|
+| $10^{-9}$ (1 in 1 billion) | ~4.98 billion | ~5.8 days | [WolframAlpha](https://www.wolframalpha.com/input?i=%28SQRT%282*A%5EN*ln%281%2F%281-P%29%29%29%2FR%29+seconds+where+R%3D10000%2C+A%3D57%2C+N%3D16%2C+P%3D1%2F1000000000) |
+| $10^{-6}$ (1 in 1 million) | ~158 billion | ~182 days | [WolframAlpha](https://www.wolframalpha.com/input?i=%28SQRT%282*A%5EN*ln%281%2F%281-P%29%29%29%2FR%29+seconds+where+R%3D10000%2C+A%3D57%2C+N%3D16%2C+P%3D1%2F1000000) |
+| $0.01\%$ ($10^{-4}$) | ~1.58 trillion | ~5.0 years | [WolframAlpha](https://www.wolframalpha.com/input?i=%28SQRT%282*A%5EN*ln%281%2F%281-P%29%29%29%2FR%29+seconds+where+R%3D10000%2C+A%3D57%2C+N%3D16%2C+P%3D1%2F10000) |
+| $1\%$ ($10^{-2}$) | ~15.8 trillion | ~50 years | [WolframAlpha](https://www.wolframalpha.com/input?i=%28SQRT%282*A%5EN*ln%281%2F%281-P%29%29%29%2FR%29+seconds+where+R%3D10000%2C+A%3D57%2C+N%3D16%2C+P%3D1%2F100) |
+| $50\%$ ($0.5$) | ~131 trillion | ~416 years | [WolframAlpha](https://www.wolframalpha.com/input?i=%28SQRT%282*A%5EN*ln%281%2F%281-P%29%29%29%2FR%29+seconds+where+R%3D10000%2C+A%3D57%2C+N%3D16%2C+P%3D1%2F2) |
+
+For smaller batches in a single namespace:
+
+| Generated identifiers ($n$) | Approximate collision probability |
+|---:|---:|
+| 1 million | $4.03 \times 10^{-17}$ |
+| 1 billion | $4.03 \times 10^{-11}$ |
+| 100 billion | $4.03 \times 10^{-7}$ |
+| 1 trillion | $4.03 \times 10^{-5}$ |
+
+Uniqueness remains probabilistic rather than guaranteed; systems requiring strict uniqueness should enforce a database unique constraint, and check for collisions against the pre-existing `Slug` set.
+
+> Let $M = 57^{16}$ be the total `Slug` keyspace. When inserting into a uniqueness-enforcing store, adding a **single retry** (regenerating a new `Slug` once on collision) shifts the collision-failure bound from $M^{1/2}$ (~`93.33/2`=`46.7` bits) to $M^{2/3}$ (~`93.33*2/3`=`62.2` bits), **exceeding** the unretried birthday bound of `Guid.NewGuid()` (`61` bits).
+
+> **Security note:** `Slug` is an identifier, not an authentication token or capability secret.<br/>
+> Access control must not rely solely on possession of an identifier.
+
+## Generation and Performance Design
+
+### Buffered thread-local CSPRNG
+
+`NewId()` fills a thread-local buffer of 128 `EntropyPair` values (2 KB per active thread) via `RandomNumberGenerator.Fill`, amortizing OS CSPRNG calls across 128 generated IDs with zero cross-thread contention and zero per-call heap allocations after thread initialization.
+
+### SIMD-accelerated validation and parsing
+
+`TryParse` validates all 16 characters in parallel using 128-bit hardware intrinsics (`Vector128<byte>`) and two nibble-classification lookup tables via `Vector128.ShuffleNative` (`PSHUFB` on x86-64, `TBL` on ARM64):
+
+- Classifies all 16 bytes simultaneously without per-character branches.
+- Rejects non-ASCII UTF-16 code units in a single instruction using signed saturating narrowing (`Vector128.NarrowWithSaturation` -> `PACKSSWB` / `SQXTN`).
+- Supports both `ReadOnlySpan<char>` and `ReadOnlySpan<byte>` directly.
+
+### Allocation-free formatting and hardware-accelerated hashing
+
+- **In-memory layout:** `Slug` stores two `ulong` fields in native memory order, enabling RyuJIT 2-register scalar promotion while keeping the 16-byte memory image identical to the 16 ASCII bytes on all CPU architectures.
+- **UTF-8:** `AsUtf8()` exposes a zero-copy `ReadOnlySpan<byte>` over the struct's memory; `CopyTo(Span<byte>)` and `TryFormat(Span<byte>, ...)` perform a single 128-bit vector store.
+- **UTF-16:** `CopyTo(Span<char>)`, `TryFormat(Span<char>, ...)`, and `ToString()` widen the 16 ASCII bytes into 16 UTF-16 chars using `Vector256.WidenLower` on AVX2+ CPUs (falling back to `Vector128.Widen` on ARM64 NEON and SSE2). `ToString()` uses `string.Create` when a managed `string` is explicitly needed.
+- **Dictionary hashing:** `GetHashCode()` computes a fast, hardware-accelerated CRC32C (`BitOperations.Crc32C`) over the two 64-bit halves. Note that this hash is deterministic rather than randomly seeded per process; if inserting large volumes of untrusted `Slug` values into a dictionary or hash set, supply a custom randomized `IEqualityComparer<Slug>` if HashDoS resistance is required. `Slug`'s `GetHashCode()` is ~2x faster than `Guid`'s `GetHashCode()`.
+
+### Value-type and framework integration
+
+`Slug` is a `readonly struct` implementing:
+
+- `IEquatable<Slug>`, `IComparable<Slug>`, `IComparable`
+- `IComparisonOperators<Slug, Slug, bool>` (ordinal ASCII byte order)
+- `IMinMaxValue<Slug>` (`MinValue` = `"1111111111111111"`, `MaxValue` = `"zzzzzzzzzzzzzzzz"`)
+- `IParsable<Slug>`, `ISpanParsable<Slug>`, `IUtf8SpanParsable<Slug>`
+- `IFormattable`, `ISpanFormattable`, `IUtf8SpanFormattable`
+- `JsonConverter<Slug>` (`SlugJsonConverter`) and `TypeConverter` (`SlugTypeConverter`), enabling out-of-the-box ASP.NET Core Minimal API / MVC route and query binding, `System.Text.Json` values and dictionary keys, and `IConfiguration` binding
+
+## Benchmarks
+
+Measured with BenchmarkDotNet v0.15.1 on x86-64 (.NET 11.0, RyuJIT AVX2):
+
+| Operation | `Slug` | `Guid`<br/>(or reference) | Speedup | Allocated<br/>(`Slug` vs. `Guid`) |
+|---|---:|---:|---:|---:|
+| **Generate ID** (`NewId()` vs. `Guid.NewGuid()`) | **32.85 ns** | 102.71 ns | **3.13×** | 0 B vs. 0 B |
+| **Generate + `ToString()`** (`"D"` / `"N"`) | **43.00 ns** | 124.39 ns / 124.84 ns | **2.89×** | **56 B** vs. 96 B / 88 B |
+| **Generate + `ToString()`** (vs. `RNG.GetString`) | **43.00 ns** | 262.44 ns | **6.10×** | 56 B vs. 56 B |
+| **Isolated `ToString()`** (`"D"` / `"N"`) | **14.64 ns** | 19.53 ns / 17.17 ns | **1.33× / 1.17×** | **56 B** vs. 96 B / 88 B |
+| **Format UTF-8** (`TryFormat(Span<byte>)`) | **2.48 ns** | 3.86 ns | **1.56×** | 0 B vs. 0 B |
+| **Parse UTF-16** (`TryParse` `"D"` / `"N"`) | **2.98 ns** | 33.50 ns / 29.52 ns | **11.2× / 9.9×** | 0 B vs. 0 B |
+| **Parse UTF-8** (`TryParse` vs. `Utf8Parser` `"D"` / `"N"`) | **1.89 ns** | 48.56 ns / 41.56 ns | **25.7× / 22.0×** | 0 B vs. 0 B |
+| **`GetHashCode()`** (1,024 distinct IDs) | **810.7 ns** | 1,464.0 ns | **1.81×** | 0 B vs. 0 B |
+| **Sort** (`Span.Sort()`, 10,000 IDs) | **766.4 µs** | 1,058.0 µs | **1.38×** | 0 B vs. 0 B |
+| **`Guid` carrier interop** (`slug.Guid` / `FromGuid`) | **1.36 ns / 2.05 ns** | — | — | 0 B |
+
+*Notes:*
+- `Slug.NewId()` achieves its 3.1× advantage over `Guid.NewGuid()` by amortizing `RandomNumberGenerator.Fill` across a 2 KB thread-local buffer (128 IDs per OS CSPRNG call).
+- The **10× to 25× parsing speedup** comes directly from **representation isomorphism**:<br/>`Slug.TryParse` validates 16 bytes in a single pass rather than decoding hexadecimal digits into a 128-bit binary structure.
+- `Slug.AsUtf8()` is even faster than `TryFormat(Span<byte>)` because it returns a zero-copy `ReadOnlySpan<byte>` directly over the struct's memory.
+
+## Comparison With Common Identifier Approaches
+
+`Slug` optimizes a specific point in the identifier design space rather than replacing every format:
+
+| Approach | In-memory size | Text length | Main characteristic |
+|---|---:|---:|---|
+| UUIDv4 | 16 bytes | 36 | 122 random bits; RFC 9562 standard |
+| [FastGuid](https://github.com/sdrapkin/SecurityDriven.FastGuid) | 16 bytes | 36 or 22 | Fast, Base64Url optional, 128-bit entropy |
+| [MsSqlGuid/PgSqlGuid](https://github.com/sdrapkin/SecurityDriven.FastGuid) | 16 bytes | 36 | Time-sortable, high-precision, 64-bit entropy |
+| UUIDv7 | 16 bytes | 36 | Time-sortable RFC 9562 UUID, 20 to 74 random bits |
+| ULID | 16 bytes | 26 | Time-sortable, Base32, 80-bit entropy |
+| Base58 / Base62 UUID | 16 bytes | 22 | Preserves all 128 bits; requires radix conversion |
+| Nano ID (default) | Heap `string` | 21 | 126-bit random string identifier |
+| **`Slug`** | **16 bytes** | **16** | **93.33-bit inline, text-canonical value type** |
+
+## `Slug` Usage
+
+### Generate and parse
+
+```csharp
+Slug id = Slug.NewId();
+
+if (Slug.TryParse("123456789ABCDEFG", out Slug parsed))
+{
+    Console.WriteLine(parsed);
+}
+
+// Throws FormatException on invalid length or non-Base57 characters
+Slug strict = Slug.Parse("abcdabcdabcdabcd"u8);
+```
+
+### Work directly with UTF-8
+
+```csharp
+Slug id = Slug.NewId();
+
+// Zero-copy 16-byte UTF-8 span (valid for the lifetime of the Slug variable)
+ReadOnlySpan<byte> utf8 = id.AsUtf8();
+
+// Copy into a caller-owned buffer
+Span<byte> buffer = stackalloc byte[Slug.Length];
+id.CopyTo(buffer);
+// or: id.TryFormat(buffer, out int bytesWritten);
+```
+
+### JSON serialization
+
+The built-in `SlugJsonConverter` handles both string values and JSON object property names (`Dictionary<Slug, TValue>`) without heap allocations, including multi-segment `ReadOnlySequence<byte>` buffers and `\uXXXX`-escaped JSON inputs:
+
+```csharp
+var map = new Dictionary<Slug, string>
+{
+    [Slug.NewId()] = "First",
+    [Slug.NewId()] = "Second"
+};
+
+string json = JsonSerializer.Serialize(map);
+// json: {"Q9CiRBFwbMgsBxKJ":"First","LrJVYCs7S4TExwZm":"Second"}
+var restored = JsonSerializer.Deserialize<Dictionary<Slug, string>>(json);
+```
+
+### Deterministic construction (`FromEntropy`)
+
+`FromEntropy()` deterministically maps 16 bytes (128 bits) of well-distributed entropy - such as a truncated cryptographic hash or seeded PRNG output - into a `Slug`:
+
+```csharp
+var digest = SHA256.HashData("tenant:42/item:79"u8);
+Slug deterministicId = Slug.FromEntropy(digest[..Slug.Length]);
+```
+
+> **Important:** `FromEntropy` expects uniformly distributed input bytes (do not pass zero-padded integers directly). The mapping is **lossy** (128 bits -> ~93.33 bits) and is neither reversible nor a cryptographic hash function on its own.
+
+## API Overview
+
+| Member | Purpose |
+|---|---|
+| `Slug.NewId()` | Generate a cryptographically random `Slug` |
+| `Slug.FromEntropy(ReadOnlySpan<byte>)` | Deterministically map 16 uniform entropy bytes into a `Slug` |
+| `new Slug(ReadOnlySpan<byte>)` / `new Slug(Guid)` | Construct a `Slug` from 16 valid Base57 ASCII bytes or a Base57-backed `Guid` |
+| `Slug.Parse(...)` / `TryParse(...)` | Parse from `string`, `ReadOnlySpan<char>`, or `ReadOnlySpan<byte>` |
+| `Slug.FromGuid(Guid)` / `TryFromGuid(...)` | Wrap a Base57-backed `Guid` after validating all 16 bytes (also available via explicit casts) |
+| `Slug.IsValid(...)` | Validate a `Guid`, `string?`, `ReadOnlySpan<char>`, or `ReadOnlySpan<byte>` |
+| `id.AsUtf8()` | Zero-copy 16-byte `ReadOnlySpan<byte>` view |
+| `id.CopyTo(Span<byte>)` / `CopyTo(Span<char>)` | Copy the 16 ASCII bytes or UTF-16 characters directly into a destination span |
+| `id.TryFormat(...)` | Format into a `Span<char>` or `Span<byte>` (supports `""`, `"G"`, `"g"`) |
+| `id.ToString()` | Allocate and return the 16-character `string` |
+| `id.Guid` | Access the cross-architecture 16-byte `System.Guid` storage carrier (`new Guid(id.AsUtf8(), bigEndian: true)`) |
+| `id.IsEmpty` | `true` if the value is `default(Slug)` |
+| `Slug.MinValue` / `MaxValue` | Minimum (`"1111111111111111"`) and maximum (`"zzzzzzzzzzzzzzzz"`) valid `Slug` values |
+| `Slug.Length` / `Radix` / `Alphabet` / `Utf8Alphabet` | Format constants (`16`, `57`, Base57 alphabet as `string` and `ReadOnlySpan<byte>`) |
+
+## Database Storage and `Guid` Interoperability
+
+### Case sensitivity and database collations
+
+**`Slug` is case-sensitive** (`'A'` != `'a'`). If stored as text in a relational database (`CHAR(16)` / `VARCHAR(16)`), **always use a binary or case-sensitive collation** (for example, `Latin1_General_100_BIN2` in SQL Server, `C` in PostgreSQL, or `utf8mb4_bin` in MySQL). Using a case-insensitive collation (`_CI_AS`) collapses the effective keyspace from $57^{16}$ (~93.3 bits) down to $33^{16}$ (~80.7 bits) and causes false duplicate-key collisions. **Alternatively and preferably**, store as a native `GUID`/`UUID`/`UNIQUEIDENTIFIER` column, or store the raw 16 bytes in `BINARY(16)` or `BYTEA` or `RAW(16)`.
+
+### `System.Guid` carrier caveats
+
+`Slug.Guid` exposes a cross-architecture 16-byte `System.Guid` storage carrier equivalent to `new Guid(slug.AsUtf8(), bigEndian: true)`. **This `Guid` is a raw binary carrier, not an RFC 9562 UUID:**
+
+- `id.Guid.ToString()` formats raw ASCII byte values as hexadecimal UUID digits, not the 16-character slug.
+- `Guid.NewGuid()` almost never contains 16 valid Base57 bytes and will fail `Slug.FromGuid`.
+- UUID version/variant nibbles contain raw ASCII bits, which strict external RFC 9562 UUID validators will reject.
+
+Treat `.Guid` strictly as an in-process or opaque binary storage carrier; exchange canonical 16-character text (or `BINARY(16)`/`UUID`) across external system boundaries.
+
+## Cross-Language Interoperability
+
+Because `Slug` is simply 16 Base57 ASCII bytes - and `Slug.Guid` uses big-endian (RFC 9562) byte order - any language can generate, validate, and exchange `Slug` values over text, `BINARY(16)`, or `UUID` columns using only its standard library.
+
+<details>
+<summary><b>Minimal <code>Python 3</code> reference implementation (standard lib only) - click</b></summary>
+
+```python
+import secrets
+import uuid
+
+ALPHABET = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz"
+ALPHABET_SET = frozenset(ALPHABET)
+RADIX = len(ALPHABET)       # 57
+LENGTH = 16
+KEYSPACE = RADIX ** LENGTH  # 57^16
+
+def new_slug() -> bytes:
+    n = secrets.randbelow(KEYSPACE)
+    out = bytearray(LENGTH)
+    for i in range(LENGTH - 1, -1, -1):
+        n, rem = divmod(n, RADIX)
+        out[i] = ALPHABET[rem]
+    return bytes(out)
+
+def is_valid_slug(data: bytes) -> bool:
+    return len(data) == LENGTH and all(b in ALPHABET_SET for b in data)
+
+# Generate and convert to/from a big-endian UUID (matches .NET's Slug.Guid)
+s = new_slug()
+u = uuid.UUID(bytes=s)
+assert u.bytes == s and is_valid_slug(u.bytes)
+
+print(s.decode("ascii"), u)
+
+# Cross-language test vector
+assert str(uuid.UUID(bytes=b"123456789ABCDEFG")) == "31323334-3536-3738-3941-424344454647"
+
+for _ in range(4):
+    s = new_slug()
+    print(s, s.decode("ascii"), uuid.UUID(bytes=s))
+
+# b'RwjJ5FaMETnVcpYc' RwjJ5FaMETnVcpYc 52776a4a-3546-614d-4554-6e5663705963
+# b'Wg8vKYFWWhuY8jcQ' Wg8vKYFWWhuY8jcQ 57673876-4b59-4657-5768-7559386a6351
+# b'Aq9wv7v9SHiAS3Aj' Aq9wv7v9SHiAS3Aj 41713977-7637-7639-5348-69415333416a
+# b'HbrnWmcSuYGF1t9V' HbrnWmcSuYGF1t9V 4862726e-576d-6353-7559-474631743956
+```
+
+</details>
+
+## Default Value Semantics
+
+`default(Slug)` represents an uninitialized value, not an "empty slug":
+
+```csharp
+Slug uninitialized = default;
+Console.WriteLine(uninitialized.IsEmpty); // True
+```
+
+Because every valid `Slug` is 16 Base57 characters, an uninitialized `default(Slug)` cannot round-trip as text. Calling `ToString()`, `TryFormat()`, `CopyTo()`, `AsUtf8()`, or serializing `default(Slug)` to JSON throws `InvalidOperationException` rather than silently emitting an invalid empty string. Use `Slug?` when a value is optional.
+
+## Design Trade-offs and Non-Goals
+
+- **Not 128-bit:** The ~93.33-bit capacity is intentional. Use [FastGuid](https://github.com/sdrapkin/SecurityDriven.FastGuid)/UUIDv4 when 122+ bits are required.
+- **Not time-sortable:** Uniform randomness trades away B-tree insertion locality; use [MsSqlGuid/PgSqlGuid/UUIDv7](https://github.com/sdrapkin/SecurityDriven.FastGuid) for time-ordered primary keys.
+- **Case-sensitive:** Systems that fold case (case-insensitive URLs, DNS labels, `_CI` database columns) must not normalize `Slug` values.
+- **Not a general-purpose Base57 codec:** `Slug` is a fixed 16-byte identifier type, not an arbitrary-length byte encoder.
+- **Not an authorization token:** Never rely on identifier unguessability alone for access control.
+
+---
+
+`Slug`: *16 characters. 16 bytes. One canonical representation.*
