@@ -116,7 +116,7 @@ This has several practical consequences:
 
 - **Compact value semantics:** A `Slug` occupies 16 bytes inline in arrays, structs, and collections without a separate string object or object reference.
 - **No `Base57` formatting conversion:** The canonical UTF-8 representation is already present in memory.
-- **Fast parsing:** Parsing validates the input alphabet in a single SIMD pass instead of reconstructing a 128-bit integer from `Base57` digits.
+- **Fast parsing:** Parsing validates the input alphabet in a single pass instead of reconstructing a 128-bit integer from `Base57` digits.
 - **Zero-copy UTF-8 serialization:** JSON writers and network pipelines can read the underlying 16 bytes directly.
 - **Consistent ordinal comparison:** Values compare in ordinal ASCII order without allocating strings.
 
@@ -173,7 +173,7 @@ $$P(\text{collision}) \approx 1 - \exp\left(-\frac{n(n - 1)}{2 \times 57^{16}}\r
 
 Solving for the number of identifiers $n$ - or the elapsed time $t$ at a constant `Slug` generation rate $R$ (in IDs/second) - before reaching a target collision probability $P$:
 
-$$n \approx \sqrt{2 \cdot A^N \cdot \ln\left(\frac{1}{1 - P}\right)}, \qquad t = \frac{n}{R} \text{ seconds} \quad (\text{alphabet } A = 57,\; N = 16)$$
+$$n \approx \sqrt{2 \cdot A^N \cdot \ln\left(\frac{1}{1 - P}\right)}, \qquad t = \frac{n}{R} \text{ seconds} \quad (\text{alphabet } A = 57, N = 16)$$
 
 The table below shows how many `Slug` values can be created, and how long a system can generate them continuously at **10,000 IDs/second**, before reaching a given collision probability $P$ (click any WolframAlpha link to customize $R$ or $P$):
 
