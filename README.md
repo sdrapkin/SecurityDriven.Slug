@@ -196,7 +196,7 @@ For smaller batches in a single namespace:
 
 Uniqueness remains probabilistic rather than guaranteed; systems requiring strict uniqueness should enforce a database unique constraint, and check for collisions against the pre-existing `Slug` set.
 
-> Let $M = 57^{16}$ be the total `Slug` keyspace. When inserting into a uniqueness-enforcing store, adding a **single retry** (regenerating a new `Slug` once on collision) shifts the collision-failure bound from $M^{1/2}$ (~`93.33/2`=`46.7` bits) to $M^{2/3}$ (~`93.33*2/3`=`62.2` bits), **exceeding** the unretried birthday bound of `Guid.NewGuid()` (`61` bits).
+> Let $M = 57^{16}$ be the total `Slug` keyspace. When inserting into a uniqueness-enforcing store, adding a **single retry** (regenerating a new `Slug` once on collision) shifts the collision-failure bound from $M^{1/2}$ (~ `93.33/2`=`46.7` bits) to $M^{2/3}$ (~ `93.33*2/3`=`62.2` bits), **exceeding** the unretried birthday bound of `Guid.NewGuid()` (`61` bits).
 
 > **Security note:** `Slug` is an identifier, not an authentication token or capability secret.<br/>
 > Access control must not rely solely on possession of an identifier.
