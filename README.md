@@ -28,7 +28,7 @@ Guid (hex):        31323334 -3536 -3738 -3941 -424344454647
 ```
 
 - **Half the length of a `Guid` string:** 16 double-click-selectable, URL-safe characters (~93.3 bits of entropy; ~50 years at 10,000 IDs/sec before a 1% collision chance, or stronger than an unretried `Guid` with a single DB retry).
-- **Zero-allocation & radically fast:** **3× faster** generation, **11×–25× faster** parsing, **1.8× faster** hashing, and zero-copy UTF-8 serialization via `AsUtf8()`.
+- **Zero-allocation & radically fast:** **3× faster** generation, **10× to 25× faster** parsing, **2× faster** hashing, and zero-copy UTF-8 serialization via `AsUtf8()`.
 - **Drop-in `UUID` / `Guid` storage:** Losslessly converts to a big-endian `System.Guid` (`id.Guid`) for native `uuid` / `uniqueidentifier` / `BINARY(16)` database columns, with zero heap string allocations in .NET.
 
 ## Quick Start
@@ -350,7 +350,7 @@ Slug deterministicId = Slug.FromEntropy(digest[..Slug.Length]);
 
 ### Case sensitivity and database collations
 
-**`Slug` is case-sensitive** (`'A'` != `'a'`). If stored as text in a relational database (`CHAR(16)` / `VARCHAR(16)`), **always use a binary or case-sensitive collation** (for example, `Latin1_General_100_BIN2` in SQL Server, `C` in PostgreSQL, or `utf8mb4_bin` in MySQL). Using a case-insensitive collation (`_CI_AS`) collapses the effective keyspace from $57^{16}$ (~93.3 bits) down to $33^{16}$ (~80.7 bits) and causes false duplicate-key collisions. **Alternatively and preferably**, store as a native `GUID`/`UUID`/`UNIQUEIDENTIFIER` column, or store the raw 16 bytes in `BINARY(16)` or `BYTEA` or `RAW(16)`.
+**`Slug` is case-sensitive** (`'A'` != `'a'`). If stored as text in a relational database (`CHAR(16)` / `VARCHAR(16)`), **always use a binary or case-sensitive collation** (for example, `Latin1_General_100_BIN2` in SQL Server, `C` in PostgreSQL, or `utf8mb4_bin` in MySQL). Using a case-insensitive collation (`_CI_AS`) collapses the effective keyspace from $57^{16}$ (~93.3 bits) down to $34^{16}$ (~81.4 bits) and causes false duplicate-key collisions. **Alternatively and preferably**, store as a native `GUID`/`UUID`/`UNIQUEIDENTIFIER` column, or store the raw 16 bytes in `BINARY(16)` or `BYTEA` or `RAW(16)`.
 
 ### `System.Guid` carrier caveats
 
@@ -365,6 +365,26 @@ Treat `.Guid` strictly as an in-process or opaque binary storage carrier; exchan
 ## Cross-Language Interoperability
 
 Because `Slug` is simply 16 Base57 ASCII bytes - and `Slug.Guid` uses big-endian (RFC 9562) byte order - any language can generate, validate, and exchange `Slug` values over text, `BINARY(16)`, or `UUID` columns using only its standard library.
+
+### Validation Regex (OpenAPI / JSON Schema / .NET)
+
+| Dialect / Context | Pattern | Notes |
+|---|---|---|
+| **ECMA-262** (OpenAPI, JSON Schema, JS/TS) | `^[1-9A-HJ-NP-Za-km-np-z]{16}$` | `\A`/`\z` are invalid in ECMA-262; `$` does not match a trailing newline without `/m`. |
+| **.NET `Regex`** (also PCRE, Ruby, Python) | `\A[1-9A-HJ-NP-Za-km-np-z]{16}\z` | Use `\z` instead of `$` (or `\Z`), which in .NET matches before a trailing `\n`. |
+
+> In .NET runtime code, prefer `Slug.IsValid(...)` or `Slug.TryParse(...)` over `Regex` - they validate all 16 characters in a single allocation-free pass.
+
+**OpenAPI 3.x / JSON Schema snippet:**
+
+```yaml
+Slug:
+  type: string
+  minLength: 16
+  maxLength: 16
+  pattern: "^[1-9A-HJ-NP-Za-km-np-z]{16}$"
+  example: "8k3mPq9xVr2nWz7B"
+```
 
 <details>
 <summary><b>Minimal <code>Python 3</code> reference implementation (standard lib only) - click</b></summary>
@@ -421,10 +441,10 @@ for _ in range(4):
     s = new_slug()
     print(s, s.decode("ascii"), uuid.UUID(bytes=s))
 
-# b'RwjJ5FaMETnVcpYc' RwjJ5FaMETnVcpYc 52776a4a-3546-614d-4554-6e5663705963
-# b'Wg8vKYFWWhuY8jcQ' Wg8vKYFWWhuY8jcQ 57673876-4b59-4657-5768-7559386a6351
-# b'Aq9wv7v9SHiAS3Aj' Aq9wv7v9SHiAS3Aj 41713977-7637-7639-5348-69415333416a
-# b'HbrnWmcSuYGF1t9V' HbrnWmcSuYGF1t9V 4862726e-576d-6353-7559-474631743956
+# b'qFLBrT9MRSxttUXm' qFLBrT9MRSxttUXm 71464c42-7254-394d-5253-78747455586d
+# b'D4hGWSCgNKTWyiZf' D4hGWSCgNKTWyiZf 44346847-5753-4367-4e4b-545779695a66
+# b'SKqAtBT6i5fuq85y' SKqAtBT6i5fuq85y 534b7141-7442-5436-6935-667571383579
+# b'4u6KyfsYnA67MKgn' 4u6KyfsYnA67MKgn 3475364b-7966-7359-6e41-36374d4b676e
 ```
 
 </details>
