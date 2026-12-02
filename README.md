@@ -239,16 +239,16 @@ Measured with BenchmarkDotNet v0.15.1 on x86-64 (.NET 11.0, RyuJIT AVX2):
 
 | Operation | `Slug` | `Guid`<br/>(or reference) | Speedup | Allocated<br/>(`Slug` vs. `Guid` or ref) |
 |---|---:|---:|---:|---:|
-| **Generate ID** (`NewId()` vs. `Guid.NewGuid()`) | **32.85 ns** | 102.71 ns | **3.13×** | 0&nbsp;B vs. 0&nbsp;B |
-| **Generate + `ToString()`** (`"D"` / `"N"`) | **43.00 ns** | 124.39 ns / 124.84 ns | **2.89×** | **56 B** vs. 96&nbsp;B / 88&nbsp;B |
-| **Generate + `ToString()`** (vs. `RNG.GetString`) | **43.00 ns** | 262.44 ns | **6.10×** | 56&nbsp;B vs. 56&nbsp;B |
-| **Isolated `ToString()`** (`"D"` / `"N"`) | **14.64 ns** | 19.53 ns / 17.17 ns | **1.33× / 1.17×** | **56 B** vs. 96&nbsp;B / 88&nbsp;B |
-| **Format UTF-8** (`TryFormat(Span<byte>)`) | **2.48 ns** | 3.86 ns | **1.56×** | 0&nbsp;B vs. 0&nbsp;B |
-| **Parse UTF-16** (`TryParse` `"D"` / `"N"`) | **2.98 ns** | 33.50 ns / 29.52 ns | **11.2× / 9.9×** | 0&nbsp;B vs. 0&nbsp;B |
-| **Parse UTF-8** (`TryParse` vs. `Utf8Parser` `"D"` / `"N"`) | **1.89 ns** | 48.56 ns / 41.56 ns | **25.7× / 22.0×** | 0&nbsp;B vs. 0&nbsp;B |
-| **`GetHashCode()`** (1,024 distinct IDs) | **810.7 ns** | 1,464.0 ns | **1.81×** | 0&nbsp;B vs. 0&nbsp;B |
-| **Sort** (`Span.Sort()`, 10,000 IDs) | **766.4 µs** | 1,058.0 µs | **1.38×** | 0&nbsp;B vs. 0&nbsp;B |
-| **`Guid` carrier interop** (`slug.Guid` / `FromGuid`) | **1.36 ns / 2.05 ns** | — | — | 0 B |
+| **Generate ID** (`NewId()` vs. `Guid.NewGuid()`) | **32.85 ns** | 102.71&nbsp;ns | **3.13×** | 0&nbsp;B vs. 0&nbsp;B |
+| **Generate + `ToString()`** (`"D"` / `"N"`) | **43.00 ns** | 124.39&nbsp;ns / 124.84&nbsp;ns | **2.89×** | **56 B** vs. 96&nbsp;B / 88&nbsp;B |
+| **Generate + `ToString()`** (vs. `RNG.GetString`) | **43.00 ns** | 262.44&nbsp;ns | **6.10×** | 56&nbsp;B vs. 56&nbsp;B |
+| **Isolated `ToString()`** (`"D"` / `"N"`) | **14.64 ns** | 19.53&nbsp;ns / 17.17&nbsp;ns | **1.33× / 1.17×** | **56 B** vs. 96&nbsp;B / 88&nbsp;B |
+| **Format UTF-8** (`TryFormat(Span<byte>)`) | **2.48 ns** | 3.86&nbsp;ns | **1.56×** | 0&nbsp;B vs. 0&nbsp;B |
+| **Parse UTF-16** (`TryParse` `"D"` / `"N"`) | **2.98 ns** | 33.50&nbsp;ns / 29.52&nbsp;ns | **11.2× / 9.9×** | 0&nbsp;B vs. 0&nbsp;B |
+| **Parse UTF-8** (`TryParse` vs. `Utf8Parser` `"D"` / `"N"`) | **1.89 ns** | 48.56&nbsp;ns / 41.56&nbsp;ns | **25.7× / 22.0×** | 0&nbsp;B vs. 0&nbsp;B |
+| **`GetHashCode()`** (1,024 distinct IDs) | **810.7 ns** | 1,464.0&nbsp;ns | **1.81×** | 0&nbsp;B vs. 0&nbsp;B |
+| **Sort** (`Span.Sort()`, 10,000 IDs) | **766.4 µs** | 1,058.0&nbsp;µs | **1.38×** | 0&nbsp;B vs. 0&nbsp;B |
+| **`Guid` carrier interop** (`slug.Guid` / `FromGuid`) | **1.36&nbsp;ns / 2.05&nbsp;ns** | — | — | 0 B |
 
 *Notes:*
 - `Slug.NewId()` achieves its 3.1× advantage over `Guid.NewGuid()` by amortizing `RandomNumberGenerator.Fill` across a 2 KB thread-local buffer (128 IDs per OS CSPRNG call).
