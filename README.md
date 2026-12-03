@@ -1,6 +1,8 @@
-# Slug
+# Slug  [![NuGet](https://img.shields.io/nuget/v/Slug.svg)](https://www.nuget.org/packages/Slug/)
+### by [Stan Drapkin](https://github.com/sdrapkin/)
+<img src="https://raw.githubusercontent.com/sdrapkin/SecurityDriven.Slug/refs/heads/master/assets/Slug 256.png" alt="Slug Logo">
 
-**16 characters. 16 bytes. One canonical representation.**
+## **16 characters. 16 bytes. One canonical representation.**
 
 `Slug` gives you short, human-friendly IDs like `8k3mPq9xVr2nWz7B` with the 16-byte value-type efficiency and native database `UUID`/`Guid` storage of `System.Guid`.
 
