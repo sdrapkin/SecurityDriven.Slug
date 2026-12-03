@@ -10,7 +10,7 @@ using System.Runtime.Intrinsics;
 using System.Security.Cryptography;
 using System.Text.Json.Serialization;
 
-namespace SecurityDriven.Slug
+namespace SecurityDriven
 {
 	/// <summary>A high-performance, 16-character, 16-byte, zero-allocation, Guid-convertible Base57 ID generator for .NET.</summary>
 	[DebuggerDisplay("{DebuggerDisplay,nq}")]
@@ -236,7 +236,7 @@ namespace SecurityDriven.Slug
 			//   - Max relative probability difference: ~1.21e-5 (~0.0012%; 1/165,546 per half)
 			//   - Total variation distance from uniform: 1.40e-6 (~2^-19.45)
 			//   - Shannon entropy loss: 7.32e-12 bits
-			//   - Collision probability increase: +1.01e-11 (1 part in 100 billion)
+			//   - Relative collision probability increase: +1.01e-11 (1 part in 100 billion)
 			for (int i = 0; i < 8; i++)
 			{
 				ulong idx0 = Math.BigMul(w0, (ulong)Radix, out w0);
@@ -365,7 +365,7 @@ namespace SecurityDriven.Slug
 		/// </summary>
 		/// <remarks>Throws an exception if the input is not valid UTF-8 text for a slug.</remarks>
 		/// <param name="utf8Text">The UTF-8 encoded text to parse.</param>
-		/// <returns>The parsed <see cref="T:SecurityDriven.Slug"/>.</returns>
+		/// <returns>The parsed <see cref="Slug"/>.</returns>
 		public static Slug Parse(ReadOnlySpan<byte> utf8Text)
 		{
 			if (!TryParse(utf8Text, out Slug result))

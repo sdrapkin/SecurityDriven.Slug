@@ -3,7 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
-namespace SecurityDriven.Slug
+namespace SecurityDriven
 {
 	/// <summary>
 	/// Converts between <see cref="Slug" />, <see cref="string" />, and <see cref="Guid" /> values.

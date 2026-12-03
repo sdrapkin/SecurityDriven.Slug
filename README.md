@@ -41,7 +41,7 @@ dotnet add package Slug
 ```
 Then:
 ```csharp
-using SecurityDriven.Slug;
+using SecurityDriven;
 ```
 
 ## Quick Start
@@ -421,7 +421,7 @@ Register a single `ValueConverter<Slug, Guid>` in `ConfigureConventions` - EF Co
 ```csharp
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using SecurityDriven.Slug;
+using SecurityDriven;
 
 public sealed class SlugToGuidConverter()
     : ValueConverter<Slug, Guid>(s => s.Guid, g => Slug.FromGuid(g));
@@ -442,7 +442,7 @@ Register a `SqlMapper.TypeHandler<Slug>` once at application startup (handles bo
 ```csharp
 using System.Data;
 using Dapper;
-using SecurityDriven.Slug;
+using SecurityDriven;
 
 public sealed class SlugTypeHandler : SqlMapper.TypeHandler<Slug>
 {

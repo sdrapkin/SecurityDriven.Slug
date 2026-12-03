@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace SecurityDriven.Slug
+namespace SecurityDriven
 {
 	/// <summary>
 	/// Converts <see cref="Slug"/> values to and from JSON strings and property names.
@@ -57,7 +57,7 @@ namespace SecurityDriven.Slug
 		}
 
 		/// <summary>
-		///Writes a <see cref="Slug"/> as a JSON property name.
+		/// Writes a <see cref="Slug"/> as a JSON property name.
 		/// </summary>
 		/// <param name="writer">The writer to which the property name is written.</param>
 		/// <param name="value">The slug to write as the property name.</param>
