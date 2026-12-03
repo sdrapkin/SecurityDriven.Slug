@@ -1,0 +1,46 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<PackageId>Slug</PackageId>
+		<TargetFrameworks>net10.0</TargetFrameworks>
+		<Authors>Stan Drapkin</Authors>
+		<Company>https://SecurityDriven.net</Company>
+		<Copyright>Copyright © $([System.DateTime]::UtcNow.ToString(yyyy)) Stan Drapkin</Copyright>
+		<RepositoryUrl>https://github.com/sdrapkin/SecurityDriven.Slug</RepositoryUrl>
+		<RepositoryType>git</RepositoryType>
+		<Version>1.0.0</Version>
+		<SignAssembly>true</SignAssembly>
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<EnablePackageValidation>true</EnablePackageValidation>
+		<AssemblyOriginatorKeyFile>../Inferno.snk</AssemblyOriginatorKeyFile>
+		<GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<PackageIcon>Slug 256.png</PackageIcon>
+		<PackageProjectUrl>https://github.com/sdrapkin/SecurityDriven.Slug</PackageProjectUrl>
+		<AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+		<LangVersion>latest</LangVersion>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<PackageTags>slug;guid;uuid;nanoid;id</PackageTags>
+		<PackageReleaseNotes>
+		</PackageReleaseNotes>
+		<Description>High-performance 16-char, 16-byte, zero-alloc, Guid-convertible Base57 ID generator for .NET whose in-memory bytes are the UTF-8 string.</Description>
+		<IncludeSymbols>true</IncludeSymbols>
+		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<None Remove="*.xml" />
+		<None Remove="*.snk" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="..\README.md" Pack="true" PackagePath="\" />
+		<None Include="..\LICENSE.md" Pack="true" PackagePath="\" />
+		<None Include="..\assets\Slug 256.png" Pack="true" PackagePath="\" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="README.md" Visible="False" />
+		<None Include="LICENSE.md" Visible="False" />
+	</ItemGroup>
+</Project>
