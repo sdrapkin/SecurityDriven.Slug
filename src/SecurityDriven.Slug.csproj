@@ -23,6 +23,15 @@
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<PackageTags>slug;guid;uuid;nanoid;id;base57</PackageTags>
 		<PackageReleaseNotes>
+			Initial v1.0 release of Slug for .NET 10+.
+
+			Highlights:
+			- 16-character, 16-byte Base57 value-type identifier (~93.33 bits of entropy) whose in-memory bytes are the canonical UTF-8 string.
+			- Fast CSPRNG generation via Slug.NewId() (buffered thread-local CSPRNG with branchless multiply-high extraction) and deterministic Slug.FromEntropy().
+			- SIMD-accelerated Parse, TryParse, and IsValid for string, UTF-16 spans, UTF-8 spans, and Guid.
+			- Zero-copy AsUtf8(), allocation-free CopyTo / TryFormat (UTF-8 and UTF-16), and hardware-accelerated CRC32C GetHashCode().
+			- Lossless big-endian System.Guid carrier interop (id.Guid, Slug.FromGuid, Slug.TryFromGuid, explicit casts) for native UUID / UNIQUEIDENTIFIER / BINARY(16) database storage.
+			- Full modern .NET integration: ISpanParsable, IUtf8SpanParsable, ISpanFormattable, IUtf8SpanFormattable, IComparisonOperators, IMinMaxValue, SlugJsonConverter (values and dictionary keys), and SlugTypeConverter (ASP.NET Core and IConfiguration binding).
 		</PackageReleaseNotes>
 		<Description>High-performance 16-char, 16-byte, zero-alloc, Guid-convertible Base57 ID generator for .NET whose in-memory bytes are the UTF-8 string.</Description>
 		<IncludeSymbols>true</IncludeSymbols>
