@@ -2,7 +2,7 @@
 
 	<PropertyGroup>
 		<PackageId>Slug</PackageId>
-		<TargetFrameworks>net10.0</TargetFrameworks>
+		<TargetFramework>net10.0</TargetFramework>
 		<Nullable>enable</Nullable>
 		<Authors>Stan Drapkin</Authors>
 		<Company>https://SecurityDriven.net</Company>
@@ -21,12 +21,13 @@
 		<AllowUnsafeBlocks>false</AllowUnsafeBlocks>
 		<LangVersion>latest</LangVersion>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
-		<PackageTags>slug;guid;uuid;nanoid;id</PackageTags>
+		<PackageTags>slug;guid;uuid;nanoid;id;base57</PackageTags>
 		<PackageReleaseNotes>
 		</PackageReleaseNotes>
 		<Description>High-performance 16-char, 16-byte, zero-alloc, Guid-convertible Base57 ID generator for .NET whose in-memory bytes are the UTF-8 string.</Description>
 		<IncludeSymbols>true</IncludeSymbols>
 		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
+		<RootNamespace>SecurityDriven</RootNamespace>
 	</PropertyGroup>
 
 	<ItemGroup>
