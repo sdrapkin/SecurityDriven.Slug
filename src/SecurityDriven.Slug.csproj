@@ -3,12 +3,13 @@
 	<PropertyGroup>
 		<PackageId>Slug</PackageId>
 		<TargetFrameworks>net10.0</TargetFrameworks>
+		<Nullable>enable</Nullable>
 		<Authors>Stan Drapkin</Authors>
 		<Company>https://SecurityDriven.net</Company>
 		<Copyright>Copyright © $([System.DateTime]::UtcNow.ToString(yyyy)) Stan Drapkin</Copyright>
 		<RepositoryUrl>https://github.com/sdrapkin/SecurityDriven.Slug</RepositoryUrl>
 		<RepositoryType>git</RepositoryType>
-		<Version>1.0.0</Version>
+		<Version>1.0.1</Version>
 		<SignAssembly>true</SignAssembly>
 		<GenerateDocumentationFile>true</GenerateDocumentationFile>
 		<EnablePackageValidation>true</EnablePackageValidation>
