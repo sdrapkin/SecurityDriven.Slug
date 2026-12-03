@@ -1,6 +1,6 @@
 # Slug  [![NuGet](https://img.shields.io/nuget/v/Slug.svg)](https://www.nuget.org/packages/Slug/)
 ### by [Stan Drapkin](https://github.com/sdrapkin/)
-<img src="https://raw.githubusercontent.com/sdrapkin/SecurityDriven.Slug/refs/heads/master/assets/Slug 256.png" alt="Slug Logo">
+<img src="https://raw.githubusercontent.com/sdrapkin/SecurityDriven.Slug/refs/heads/master/assets/Slug%20256.png" alt="Slug Logo">
 
 ## **16 characters. 16 bytes. One canonical representation.**
 
@@ -32,6 +32,17 @@ Guid (hex):        31323334 -3536 -3738 -3941 -424344454647
 - **Half the length of a `Guid` string:** 16 double-click-selectable, URL-safe characters (~93.3 bits of entropy; ~50 years at 10,000 IDs/sec before a 1% collision chance, or stronger than an unretried `Guid` with a single DB retry).
 - **Zero-allocation & radically fast:** **3× faster** generation, **10× to 25× faster** parsing, **2× faster** hashing, and zero-copy UTF-8 serialization via `AsUtf8()`.
 - **Drop-in `UUID` / `Guid` storage:** Losslessly converts to a big-endian `System.Guid` (`id.Guid`) for native `uuid` / `uniqueidentifier` / `BINARY(16)` database columns, with zero heap string allocations in .NET.
+
+## Installation
+
+> Requires .NET 10+
+```bash
+dotnet add package Slug
+```
+Then:
+```csharp
+using SecurityDriven.Slug;
+```
 
 ## Quick Start
 
@@ -183,7 +194,7 @@ The table below shows how many `Slug` values can be created, and how long a syst
 |---:|---:|---:|---|
 | $10^{-9}$ (1 in 1 billion) | ~4.98 billion | ~5.8 days | [WolframAlpha](https://www.wolframalpha.com/input?i=%28SQRT%282*A%5EN*ln%281%2F%281-P%29%29%29%2FR%29+seconds+where+R%3D10000%2C+A%3D57%2C+N%3D16%2C+P%3D1%2F1000000000) |
 | $10^{-6}$ (1 in 1 million) | ~158 billion | ~182 days | [WolframAlpha](https://www.wolframalpha.com/input?i=%28SQRT%282*A%5EN*ln%281%2F%281-P%29%29%29%2FR%29+seconds+where+R%3D10000%2C+A%3D57%2C+N%3D16%2C+P%3D1%2F1000000) |
-| 0.01\% ($10^{-4}$) | ~1.58 trillion | ~5.0 years | [WolframAlpha](https://www.wolframalpha.com/input?i=%28SQRT%282*A%5EN*ln%281%2F%281-P%29%29%29%2FR%29+seconds+where+R%3D10000%2C+A%3D57%2C+N%3D16%2C+P%3D1%2F10000) |
+| 0.01% ($10^{-4}$) | ~1.58 trillion | ~5.0 years | [WolframAlpha](https://www.wolframalpha.com/input?i=%28SQRT%282*A%5EN*ln%281%2F%281-P%29%29%29%2FR%29+seconds+where+R%3D10000%2C+A%3D57%2C+N%3D16%2C+P%3D1%2F10000) |
 | 1% ($10^{-2}$) | ~15.8 trillion | ~50 years | [WolframAlpha](https://www.wolframalpha.com/input?i=%28SQRT%282*A%5EN*ln%281%2F%281-P%29%29%29%2FR%29+seconds+where+R%3D10000%2C+A%3D57%2C+N%3D16%2C+P%3D1%2F100) |
 | 50% ($0.5$) | ~131 trillion | ~416 years | [WolframAlpha](https://www.wolframalpha.com/input?i=%28SQRT%282*A%5EN*ln%281%2F%281-P%29%29%29%2FR%29+seconds+where+R%3D10000%2C+A%3D57%2C+N%3D16%2C+P%3D1%2F2) |
 
@@ -271,6 +282,41 @@ Measured with BenchmarkDotNet v0.15.1 on x86-64 (.NET 11.0, RyuJIT AVX2):
 | Base58 / Base62 UUID | 16 bytes | 22 | Preserves all 128 bits; requires radix conversion |
 | Nano ID (default) | Heap `string` | 21 | 126-bit random string identifier |
 | **`Slug`** | **16 bytes** | **16** | **93.33-bit inline, text-canonical value type** |
+
+## When to Use `Slug` vs. `Guid` / `FastGuid`
+
+`Slug` is designed to **complement** `Guid` / [FastGuid](https://github.com/sdrapkin/SecurityDriven.FastGuid), not replace them. Most real-world systems benefit from using both.
+* Choose `Slug` where identifiers are human-facing and backed by an authoritative unique constraint.
+* Choose `Guid` / `FastGuid` where raw 128-bit entropy, offline generation, or time-ordered inserts matter more.
+
+> **Remember**: every `Slug` is a `Guid`, and your database layer only sees `Guids`, even when they're `Slug`s.
+
+| Use **`Slug`** when… | Use **`Guid` / `FastGuid` / `UUIDv7`** when… |
+|---|---|
+| IDs appear in **URLs, APIs, emails, invoices, or support tickets** where humans are expected to interact with the ID-containing text, and shortness and easy copy-paste matter | IDs are **internal or machine-only** (correlation IDs, trace spans, message/event IDs, idempotency keys) |
+| An **authoritative database unique index** can verify uniqueness on insert (and the app-layer can regenerate a `Slug` on the rare collision) | IDs are generated **offline, on untrusted clients, or across uncoordinated shards** without a central uniqueness check |
+| You want **16-byte value-type / `GUID` column efficiency** without paying for heap `string` allocations or constant BaseX text↔binary transcoding | You need **122-128 bits of unretried/offline collision resistance** across massive append-only streams |
+| Random distribution is acceptable for the data store's insert rate | You need **time-sortable primary keys** (`MsSqlGuid`/`PgSqlGuid`/`UUIDv7`) for B-tree index locality on high-write tables |
+
+### Example: Using Both in the Same System
+
+Consider a typical e-commerce or SaaS backend:
+
+- **Use `Slug` for customer- and API-facing entities:**
+  - `Order.Id` (`/orders/8k3mPq9xVr2nWz7B`) : printed on receipts, read aloud to customer support, and passed in all API calls and backend logs.
+  - `Invoice.Id`, `Project.Id`, `ShareLink.Id` : short, URL-safe, stored natively in 16-byte `UUID` / `BINARY(16)` columns, with a database unique constraint (and at most a single retry on insert).
+- **Use `Guid` / `FastGuid` (or `MsSqlGuid` / `PgSqlGuid` / `UUIDv7`) for internal plumbing:**
+  - `OrderPlacedEvent.EventId` and outbox message IDs: high-volume, append-only, never shown to end users.
+  - `AuditLog.Id` and `TelemetrySpan.Id` : time-ordered inserts benefit from `UUIDv7` / `MsSqlGuid` / `PgSqlGuid` index locality.
+  - `CheckoutRequest.IdempotencyKey` : client-generated offline with no central coordination.
+
+```csharp
+public sealed record Order(
+    Slug Id,                // Human-facing: /orders/8k3mPq9xVr2nWz7B (DB unique index)
+    Slug CustomerId,        // Human-facing: /customers/RwjJ5FaMETnVcpYc
+    Guid IdempotencyKey,    // Client-generated, no central uniqueness check
+    Guid CorrelationId);    // Internal tracing / event pipeline
+```
 
 ## `Slug` Usage
 
@@ -363,6 +409,194 @@ Slug deterministicId = Slug.FromEntropy(digest[..Slug.Length]);
 - UUID version/variant nibbles contain raw ASCII bits, which strict external RFC 9562 UUID validators will reject.
 
 Treat `.Guid` strictly as an in-process or opaque binary storage carrier; exchange canonical 16-character text (or `BINARY(16)`/`UUID`) across external system boundaries.
+
+### EF Core and Dapper Integration
+
+Because `Slug` converts losslessly to and from `System.Guid`, you can keep `Slug` on your domain models while storing native `UNIQUEIDENTIFIER` / `UUID` values in the database.
+
+#### Entity Framework Core
+
+Register a single `ValueConverter<Slug, Guid>` in `ConfigureConventions` - EF Core applies it automatically to all `Slug` and `Slug?` properties across your model and translates LINQ predicates (`Where(o => o.Id == id)`) into parameterized `Guid` / `UUID` queries:
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using SecurityDriven.Slug;
+
+public sealed class SlugToGuidConverter()
+    : ValueConverter<Slug, Guid>(s => s.Guid, g => Slug.FromGuid(g));
+
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<Slug>().HaveConversion<SlugToGuidConverter>();
+    }
+}
+```
+
+#### Dapper
+
+Register a `SqlMapper.TypeHandler<Slug>` once at application startup (handles both `Slug` and `Slug?` parameters and result columns):
+
+```csharp
+using System.Data;
+using Dapper;
+using SecurityDriven.Slug;
+
+public sealed class SlugTypeHandler : SqlMapper.TypeHandler<Slug>
+{
+    public override void SetValue(IDbDataParameter parameter, Slug value)
+    {
+        parameter.DbType = DbType.Guid;
+        parameter.Value = value.Guid;
+    }
+
+    public override Slug Parse(object value) => value switch
+    {
+        Guid g => Slug.FromGuid(g),
+        byte[] b => new Slug(b),
+        string s => Slug.Parse(s),
+        _ => throw new DataException($"Cannot convert {value.GetType().Name} to {nameof(Slug)}.")
+    };
+}
+
+// Call once at startup:
+SqlMapper.AddTypeHandler(new SlugTypeHandler());
+```
+
+### Querying `UNIQUEIDENTIFIER` / `UUID` Columns by `Slug` in Ad-Hoc SQL
+
+When you store `Slug` values in native `UNIQUEIDENTIFIER`, `UUID`, or `RAW(16)` columns, your application code works with `Slug` seamlessly - but manual SQL queries (debugging, support lookups, data fixes) cannot write `WHERE Id = '8k3mPq9xVr2nWz7B'` directly, and database tools display hex UUIDs rather than readable `Slug`s.
+
+Since `Slug.Guid` uses big-endian (RFC 9562) byte order (`"123456789ABCDEFG"` → `31323334-3536-3738-3941-424344454647`), you can convert a 16-character `Slug` literal into a native database key inline or via a small deterministic helper function - keeping your `WHERE` clauses **index-friendly** (Index Seek / Unique Scan, since the conversion runs on the literal rather than the column).
+
+#### PostgreSQL (`uuid`)
+
+PostgreSQL `uuid` uses big-endian byte order, matching `Slug.Guid` directly:
+
+```sql
+-- Inline (no schema objects required)
+SELECT * FROM orders
+WHERE id = encode(convert_to('123456789ABCDEFG', 'UTF8'), 'hex')::uuid;
+
+-- Reusable helper functions
+CREATE OR REPLACE FUNCTION slug_to_uuid(slug text)
+RETURNS uuid
+LANGUAGE sql
+IMMUTABLE
+STRICT
+PARALLEL SAFE
+AS $$
+    SELECT encode(convert_to(slug, 'UTF8'), 'hex')::uuid;
+$$;
+
+CREATE OR REPLACE FUNCTION uuid_to_slug(id uuid)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+STRICT
+PARALLEL SAFE
+AS $$
+    SELECT convert_from(decode(replace(id::text, '-', ''), 'hex'), 'UTF8');
+$$;
+
+-- Usage:
+-- slug_to_uuid('123456789ABCDEFG') -> 31323334-3536-3738-3941-424344454647
+SELECT uuid_to_slug(id) AS slug, *
+FROM orders
+WHERE id = slug_to_uuid('123456789ABCDEFG');
+```
+
+#### SQL Server (`UNIQUEIDENTIFIER`)
+
+SQL Server stores `UNIQUEIDENTIFIER` in mixed-endian layout (the first 4-, 2-, and 2-byte groups are little-endian, matching `Microsoft.Data.SqlClient`'s `System.Guid` wire format). Converting an ASCII `CHAR(16)` slug to `UNIQUEIDENTIFIER` therefore reverses those first three groups before casting:
+
+```sql
+-- Inline (no schema objects required)
+DECLARE @slug CHAR(16) = '123456789ABCDEFG';
+SELECT * FROM Orders
+WHERE Id = CAST(
+    CAST(
+        REVERSE(SUBSTRING(@slug, 1, 4)) +
+        REVERSE(SUBSTRING(@slug, 5, 2)) +
+        REVERSE(SUBSTRING(@slug, 7, 2)) +
+        SUBSTRING(@slug, 9, 8)
+        AS BINARY(16)
+    ) AS UNIQUEIDENTIFIER
+);
+
+-- Reusable helper functions (use CHAR(16), not NCHAR(16), so ASCII is 1 byte per char)
+CREATE OR ALTER FUNCTION dbo.SlugToGuid(@slug CHAR(16))
+RETURNS UNIQUEIDENTIFIER
+WITH SCHEMABINDING
+AS
+BEGIN
+    RETURN CAST(
+        CAST(
+            REVERSE(SUBSTRING(@slug, 1, 4)) +
+            REVERSE(SUBSTRING(@slug, 5, 2)) +
+            REVERSE(SUBSTRING(@slug, 7, 2)) +
+            SUBSTRING(@slug, 9, 8)
+            AS BINARY(16)
+        ) AS UNIQUEIDENTIFIER
+    );
+END;
+GO
+
+CREATE OR ALTER FUNCTION dbo.GuidToSlug(@id UNIQUEIDENTIFIER)
+RETURNS CHAR(16)
+WITH SCHEMABINDING
+AS
+BEGIN
+    DECLARE @s CHAR(16) = CAST(CAST(@id AS BINARY(16)) AS CHAR(16));
+    RETURN REVERSE(SUBSTRING(@s, 1, 4)) +
+           REVERSE(SUBSTRING(@s, 5, 2)) +
+           REVERSE(SUBSTRING(@s, 7, 2)) +
+           SUBSTRING(@s, 9, 8);
+END;
+GO
+
+-- Usage:
+-- dbo.SlugToGuid('123456789ABCDEFG') -> 31323334-3536-3738-3941-424344454647
+SELECT dbo.GuidToSlug(Id) AS Slug, *
+FROM Orders
+WHERE Id = dbo.SlugToGuid('123456789ABCDEFG');
+```
+
+#### Oracle (`RAW(16)`)
+
+When storing raw `Slug` bytes (`slug.AsUtf8()`) directly in a `RAW(16)` column, `UTL_RAW.CAST_TO_RAW` / `UTL_RAW.CAST_TO_VARCHAR2` map 1:1 with no byte-swapping:
+
+```sql
+-- Inline (uses Index Unique/Range Scan)
+SELECT UTL_RAW.CAST_TO_VARCHAR2(id) AS slug, o.*
+FROM orders o
+WHERE id = UTL_RAW.CAST_TO_RAW('123456789ABCDEFG');
+
+-- Reusable helper function
+CREATE OR REPLACE FUNCTION slug_to_raw(p_slug IN VARCHAR2)
+RETURN RAW
+DETERMINISTIC
+IS
+BEGIN
+    IF p_slug IS NULL THEN
+        RETURN NULL;
+    END IF;
+
+    IF LENGTHB(p_slug) != 16 THEN
+        RAISE_APPLICATION_ERROR(-20001, 'Slug must be exactly 16 ASCII bytes.');
+    END IF;
+
+    RETURN UTL_RAW.CAST_TO_RAW(p_slug);
+END;
+/
+
+-- Usage:
+SELECT * FROM orders WHERE id = slug_to_raw('123456789ABCDEFG');
+```
+
+> **ODP.NET note:** If you bind `slug.Guid` (a `System.Guid`) to Oracle `RAW(16)` using ODP.NET's default `Guid` mapping rather than raw `slug.AsUtf8()` bytes, ODP.NET writes `Guid.ToByteArray()` (mixed-endian), in which case swap the first 4-, 2-, and 2-byte groups just like SQL Server above.
 
 ## Cross-Language Interoperability
 
