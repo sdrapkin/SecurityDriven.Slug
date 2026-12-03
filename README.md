@@ -169,7 +169,7 @@ This retains ~73% of the theoretical capacity of a 128-bit binary value within t
 
 `Slug` generates identifiers using .NET's cryptographically secure random number generator (`RandomNumberGenerator`).
 
-`NewId()` consumes 128 bits (two 64-bit words) of CSPRNG output and extracts 8 `Base57` digits from each 64-bit word using multiply-high radix extraction (`Math.BigMul`). Rejection sampling is intentionally omitted for branchless, constant-time execution.
+`NewId()` consumes 128 bits (two 64-bit words) of CSPRNG output and extracts 8 `Base57` digits from each 64-bit word using multiply-high radix extraction (`Math.BigMul`, based on [Daniel Lemire's fast-range reduction](https://github.com/lemire/fastrange)), avoiding 64-bit division/modulo entirely. Rejection sampling is intentionally omitted for branchless, constant-time execution.
 
 Mapping $2^{64}$ uniformly onto $57^8 = 111,429,157,112,001$ outcomes means each 8-character half appears either $165,546$ or $165,547$ times. Across the full 16-character ID, the resulting bias is negligible:
 
