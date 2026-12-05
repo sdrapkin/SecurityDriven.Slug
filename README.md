@@ -394,25 +394,47 @@ Slug deterministicId = Slug.FromEntropy(digest[..Slug.Length]);
 | `Slug.MinValue` / `MaxValue` | Minimum (`"1111111111111111"`) and maximum (`"zzzzzzzzzzzzzzzz"`) valid `Slug` values |
 | `Slug.Length` / `Radix` / `Alphabet` / `Utf8Alphabet` | Format constants (`16`, `57`, Base57 alphabet as `string` and `ReadOnlySpan<byte>`) |
 
-## Database Storage and `Guid` Interoperability
+## Database Storage
 
-### Case sensitivity and database collations
+Because a `Slug` is both **16 bytes** and **16 ASCII characters**, you have 2 primary ways to store it in a relational database:
 
-**`Slug` is case-sensitive** (`'A'` != `'a'`). If stored as text in a relational database (`CHAR(16)` / `VARCHAR(16)`), **always use a binary or case-sensitive collation** (for example, `Latin1_General_100_BIN2` in SQL Server, `C` in PostgreSQL, or `utf8mb4_bin` in MySQL). Using a case-insensitive collation (`_CI_AS`) collapses the effective keyspace from $57^{16}$ (~93.3 bits) down to $34^{16}$ (~81.4 bits) and causes false duplicate-key collisions. **Alternatively and preferably**, store as a native `GUID`/`UUID`/`UNIQUEIDENTIFIER` column, or store the raw 16 bytes in `BINARY(16)` or `BYTEA` or `RAW(16)`.
+1. **As a native 16-byte binary/UUID column** (`UNIQUEIDENTIFIER`, `UUID`, `BINARY(16)`, `BYTEA`, `RAW(16)`) via `slug.Guid` or `slug.AsUtf8()`.
+2. **As a fixed-length binary-collated text column** (`CHAR(16)` with `Latin1_General_100_BIN2`, PostgreSQL `COLLATE "C"`, or MySQL `ascii_bin`).
 
-### `System.Guid` carrier caveats
+Both occupy 16 bytes on disk (17 bytes for PostgreSQL `CHAR(16)` due to its 1-byte `varlena` header), but they make different operational trade-offs:
+
+| Dimension | `UNIQUEIDENTIFIER` / `UUID` | `CHAR(16)` (binary collation) |
+|---|---|---|
+| **Storage size** | 16 B fixed everywhere | 16 B (SQL Server / Oracle / MySQL `ascii`); 17 B (PostgreSQL) |
+| **.NET driver allocations** | `GetGuid()` is **0 B allocated** (value type straight from the wire buffer) | `GetString()` allocates a **56 B `string`** per row/column |
+| **Collation safety** | **Immune:** binary comparison | **Fragile:** forgetting `_BIN2` / `C` / `ascii_bin` on any column, `FK`, or temp table silently folds case or causes `JOIN` collation errors |
+| **SQL Server `NVARCHAR` trap** | **Immune:** `DbType.Guid` maps 1:1 with zero conversion | **High risk:** .NET `string` parameters default to `NVARCHAR`, forcing `CONVERT_IMPLICIT` on a `CHAR(16)` column and turning **Index Seeks** into **Index Scans** unless ANSI `CHAR` is explicitly configured |
+| **Ad-hoc SQL** | Needs a small SQL helper (`SlugToGuid` / `slug_to_uuid`); tools show hex | Native (`WHERE Id = '8k3m...'`), human-readable everywhere |
+| **Index sort order** | Ordinal ASCII on PostgreSQL `uuid` & `BINARY(16)`; mixed-endian on SQL Server `UNIQUEIDENTIFIER` | Ordinal ASCII everywhere (matches `Slug.CompareTo`) |
+| **Existing schemas** | Drop-in on existing `Guid` / `UUID` tables with zero migration | Requires schema migration |
+
+- **Choose `UNIQUEIDENTIFIER` / `UUID`** (*recommended default*) when you want zero-allocation .NET reads/writes, immunity to collation and `NVARCHAR` traps, or drop-in compatibility with existing `Guid` schemas.
+
+### Case Sensitivity and Database Collations
+
+**`Slug` is case-sensitive** (`'A'` != `'a'`). If you store slugs as text (`CHAR(16)` / `VARCHAR(16)`), **always use a binary or case-sensitive collation** (`Latin1_General_100_BIN2` in SQL Server, `C` in PostgreSQL, or `ascii_bin` / `utf8mb4_bin` in MySQL).
+
+Using a case-insensitive collation (`_CI_AS`) folds the 57-character alphabet down to 34 non-uniform symbols (23 letters with double weight, 11 symbols with single weight), collapsing effective collision entropy from **~93.3 bits** down to **~79.7 bits** (Shannon ~80.4 bits) and causing false duplicate-key collisions.
+
+### `System.Guid` Carrier Caveats
 
 `Slug.Guid` exposes a cross-architecture 16-byte `System.Guid` storage carrier equivalent to `new Guid(slug.AsUtf8(), bigEndian: true)`. **This `Guid` is a raw binary carrier, not an RFC 9562 UUID:**
 
-- `id.Guid.ToString()` formats raw ASCII byte values as hexadecimal UUID digits, not the 16-character slug.
+- `slug.Guid.ToString()` formats raw ASCII byte values as hexadecimal UUID digits, not the 16-character slug.
 - `Guid.NewGuid()` almost never contains 16 valid Base57 bytes and will fail `Slug.FromGuid`.
 - UUID version/variant nibbles contain raw ASCII bits, which strict external RFC 9562 UUID validators will reject.
+- SQL Server `UNIQUEIDENTIFIER` round-trips `Slug.Guid` losslessly through `System.Guid`, but stores mixed-endian bytes on disk and sorts in SQL Server's custom byte order rather than ordinal ASCII (unlike PostgreSQL `uuid`, `BINARY(16)`, and `.NET`'s `Guid.CompareTo`).
 
-Treat `.Guid` strictly as an in-process or opaque binary storage carrier; exchange canonical 16-character text (or `BINARY(16)`/`UUID`) across external system boundaries.
+Treat `.Guid` strictly as an in-process or opaque binary storage carrier; exchange canonical 16-character text (or `BINARY(16)` / `UUID`) across external system boundaries.
 
 ### EF Core and Dapper Integration
 
-Because `Slug` converts losslessly to and from `System.Guid`, you can keep `Slug` on your domain models while storing native `UNIQUEIDENTIFIER` / `UUID` values in the database.
+`Slug` converts losslessly to and from `System.Guid`, so you can keep `Slug` on your domain models while storing native `UNIQUEIDENTIFIER` / `UUID` values in the database.
 
 #### Entity Framework Core
 
@@ -434,6 +456,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     }
 }
 ```
+
+> If you store `Slug` as `CHAR(16)` instead of `UNIQUEIDENTIFIER`, configure `HaveConversion<SlugToStringConverter>().AreUnicode(false).AreFixedLength().HaveMaxLength(Slug.Length)` and apply a binary collation on the column to prevent SQL Server `NVARCHAR` implicit conversions.
 
 #### Dapper
 
